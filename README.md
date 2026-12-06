@@ -13,7 +13,7 @@ A lotus pond that blooms in real time: more than 600,000 glowing points on moonl
 **[▶ Live demo](https://diablo-stha.github.io/lumen-lotus/)**
 
 <p align="center">
-  <a href="https://diablo-stha.github.io/lumen-lotus/"><img src="assets/bloom.gif" alt="A pink sacred lotus made of glowing particles opening from a closed bud above dark water, beside a bud, a half-open lotus and floating lotus pads" width="360"></a>
+  <a href="https://diablo-stha.github.io/lumen-lotus/"><img src="assets/bloom.gif" alt="Pink lotus buds made of glowing particles above dark water; as the main bud opens into a full sacred lotus the camera tilts down and moves closer, beside a bud, a half-open lotus and floating lotus pads" width="360"></a>
 </p>
 
 If you like it, a ⭐ helps other people find it.
