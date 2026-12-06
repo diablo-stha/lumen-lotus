@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lumen Lotus: A WebGL 2 Lotus Pond Blooming From 600,000 Particles</title>
+<meta name="description" content="A lotus that blooms in real time on a moonlit pond, drawn with more than 600,000 particles and hand-written WebGL 2 shaders.">
+<meta name="theme-color" content="#050305">
+<link rel="canonical" href="https://diablo-stha.github.io/lumen-lotus/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lumen Lotus">
+<meta property="og:title" content="Lumen Lotus: a lotus that blooms in real time">
+<meta property="og:description" content="600,000+ glowing particles, a rippling moonlit pond, hand-written WebGL 2 shaders, one HTML file, no libraries.">
+<meta property="og:url" content="https://diablo-stha.github.io/lumen-lotus/">
+<meta property="og:image" content="https://diablo-stha.github.io/lumen-lotus/assets/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lumen Lotus: a pink sacred lotus made of glowing particles above a dark pond, with the headline A lotus pond that blooms in real time">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lumen Lotus: a lotus that blooms in real time">
+<meta name="twitter:description" content="600,000+ glowing particles, a rippling moonlit pond, hand-written WebGL 2 shaders, one HTML file, no libraries.">
+<meta name="twitter:image" content="https://diablo-stha.github.io/lumen-lotus/assets/social.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: still, nocturnal, unhurried: a pond at night, nothing shouting.
+   IDEA: a moonlit lotus pond under glass: one flower that opens while you watch.
+   PICTURE: the full-screen WebGL pond itself; UI floats over it like frosted glass.
+   COLOUR and TYPE: each variety sets the ground and accent; Cormorant italic name, Manrope controls.
+   LAYOUT: name top-left, one glass control bar bottom-centre, everything fades when idle. */
+:root{color-scheme:dark;--ink:#f4eef1;--dim:rgba(244,238,241,.62);--glass:rgba(22,17,27,.36);--line:rgba(255,255,255,.09);--accent:#ff80b8;--out:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#050305;overflow:hidden;color:var(--ink);font:15px/1.5 Manrope,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas.drag{cursor:grabbing}
+.ui{transition:opacity .9s ease,transform .9s ease}
+body.idle .ui:not(:hover):not(:focus-within){opacity:0;transform:translateY(6px)}
+body.focus .ui{opacity:0!important;visibility:hidden;pointer-events:none}
+.brand{position:fixed;left:clamp(18px,3.4vw,44px);top:clamp(16px,3vw,38px);pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+.brand h1{margin:0;font:italic 500 clamp(34px,4.6vw,52px)/1.02 "Cormorant Garamond",Georgia,serif;letter-spacing:.005em}
+.brand p{margin:6px 0 0;color:var(--dim);font-size:14px}
+.brand p b{color:var(--ink);font-weight:500}
+.brand p i{font-style:italic}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12),inset 0 -1px 0 rgba(0,0,0,.3)}
+.glass::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;   /* lit rim: bright top-left, fading round */
+  background:linear-gradient(135deg,rgba(255,255,255,.34),rgba(255,255,255,.06) 38%,rgba(255,255,255,0) 62%,rgba(255,255,255,.1));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.05;   /* grain against banding */
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.bar{position:fixed;left:50%;bottom:clamp(14px,3vh,30px);transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:7px;border-radius:22px}
+body.idle .bar:not(:hover):not(:focus-within){transform:translate(-50%,8px)}
+.sep{width:1px;align-self:stretch;margin:8px 4px;background:var(--line)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:15px;min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;transition:background .2s,transform .14s var(--out)}
+button:active{transform:scale(.94);transition-duration:.06s}
+button:hover{background:rgba(255,255,255,.07)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button svg{width:20px;height:20px;flex:none}
+button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 20%,rgba(255,255,255,.06))}
+.bloom{padding:0 16px 0 6px;font-weight:600}
+.ring{position:relative;width:36px;height:36px}
+.ring svg{position:absolute;inset:0;width:36px;height:36px;transform:rotate(-90deg)}
+.ring .ic{position:absolute;inset:8px;width:20px;height:20px;transform:none}
+.ring circle{fill:none;stroke-width:2}
+.sw{display:flex;gap:2px}
+.sw button{padding:0;min-width:40px}
+.sw i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform .25s var(--out),box-shadow .25s}
+.sw button[aria-pressed=true]{background:none}
+.sw button[aria-pressed=true] i{transform:scale(1.12);box-shadow:0 0 0 2px #050305,0 0 0 3.5px var(--ink)}
+.wind{display:flex;align-items:center;gap:8px;padding:0 10px;color:var(--dim);font-size:13px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:92px;height:44px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--p,30%),rgba(255,255,255,.18) var(--p,30%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6.5px;border-radius:50%;background:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.18)}
+input[type=range]::-moz-range-progress{height:3px;border-radius:3px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radius:50%;background:var(--ink)}
+.hint{position:fixed;left:50%;bottom:calc(clamp(14px,3vh,30px) + 74px);transform:translateX(-50%);color:var(--dim);font-size:13px;white-space:nowrap;transition:opacity 1.2s;pointer-events:none}
+.hint.gone{opacity:0}
+.toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-10px);padding:10px 16px;border-radius:14px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s ease-in,transform .18s ease-in}
+.toast.on{opacity:1;transform:translate(-50%,0);transition:opacity .25s var(--out),transform .25s var(--out)}
+.shot{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,2,4,.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:24px;z-index:5;
+  opacity:0;transition:opacity .16s ease-in,display .16s allow-discrete}
+.shot.on{display:grid;opacity:1;transition:opacity .22s var(--out),display .22s allow-discrete}
+.shot figure{position:relative;margin:0;max-width:min(920px,100%);border-radius:20px;padding:12px;transform:scale(.97);transition:transform .22s var(--out)}
+.shot.on figure{transform:none}
+@starting-style{.shot.on{opacity:0}.shot.on figure{transform:scale(.97)}}
+.shot img{display:block;width:100%;max-height:68vh;object-fit:contain;border-radius:12px}
+.shot figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px 2px;color:var(--dim);font-size:14px}
+.shot a{color:var(--ink)}
+.fail{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:32px;color:var(--dim)}
+@media (max-width:640px){
+  .bar{left:10px;right:10px;transform:none;flex-wrap:wrap;justify-content:center;border-radius:20px}
+  body.idle .bar:not(:hover):not(:focus-within){transform:translateY(8px)}
+  .sep{display:none}
+  .lbl{display:none}
+  .wind{order:5}
+  #bFocus{order:6}
+  .hint{bottom:150px;white-space:normal;text-align:center;width:86vw}
+}
+@media (prefers-reduced-motion:reduce){
+  .ui,.hint,.toast,.toast.on,.shot,.shot.on{transition-property:opacity,display;transition-duration:.15s}   /* keep short fades, drop the slides */
+  button:active,.shot figure{transform:none}
+}
+@media (prefers-reduced-transparency:reduce){
+  .glass{background:#141016;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .glass::after{display:none}
+  .shot{background:rgba(3,2,4,.94);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(18,14,22,.9)}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="An animated lotus pond made of glowing particles. Drag to orbit, scroll to zoom."></canvas>
+
+<header class="brand ui">
+  <h1>Lumen Lotus</h1>
+  <p><b id="pname">Sacred lotus</b> · <i id="pdesc">Nelumbo nucifera</i></p>
+</header>
+
+<div class="hint ui" id="hint">Drag to orbit · Scroll or pinch to zoom · Space to pause</div>
+
+<nav class="bar glass ui" aria-label="Lotus controls">
+  <button class="bloom" id="bBloom" title="Bloom / close (B)">
+    <span class="ring">
+      <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16" stroke="rgba(255,255,255,.14)"/><circle id="prog" cx="18" cy="18" r="16" stroke="var(--accent)" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5"/></svg>
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17c-1.7-1.8-2.6-4.1-2.6-6.5S10.3 5.8 12 4c1.7 1.8 2.6 4.1 2.6 6.5S13.7 15.2 12 17z"/><path d="M9.6 15.2C7.4 14.6 5.6 12.9 4.6 10.6c2.2-.3 4.3.3 5.8 1.6M14.4 15.2c2.2-.6 4-2.3 5-4.6-2.2-.3-4.3.3-5.8 1.6"/><path d="M5 20c2.2-1.6 4.6-1.6 7 0s4.8 1.6 7 0"/></svg>
+    </span>
+    <span id="bLabel">Bloom</span>
+  </button>
+  <span class="sep"></span>
+  <div class="sw" role="group" aria-label="Variety" id="sw"></div>
+  <span class="sep"></span>
+  <label class="wind"><span class="lbl">Breeze</span>
+    <input type="range" id="wind" min="0" max="100" value="30" aria-label="Breeze strength">
+  </label>
+  <span class="sep"></span>
+  <button id="bFly" aria-pressed="true" title="Fireflies (F)" aria-label="Fireflies">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.5l1.1 3.4 3.4 1.1-3.4 1.1L12 12.5l-1.1-3.4L7.5 8l3.4-1.1z"/><circle cx="6.5" cy="15" r="1.5"/><circle cx="17" cy="14" r="1.9"/><circle cx="11" cy="19.5" r="1.2"/><circle cx="19" cy="6" r="1"/></svg>
+  </button>
+  <button id="bPause" aria-pressed="false" title="Pause (Space)" aria-label="Pause">
+    <svg id="icPause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/></svg>
+  </button>
+  <button id="bShot" title="Capture a still" aria-label="Capture a still">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg>
+  </button>
+  <button id="bFocus" title="Hide controls (H)" aria-label="Hide controls">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg>
+  </button>
+</nav>
+
+<div class="toast glass" id="toast" role="status"></div>
+
+<div class="shot" id="shot" role="dialog" aria-modal="true" aria-label="Captured still">
+  <figure class="glass"><img id="shotImg" alt="Still frame of the lotus pond">
+    <figcaption><span id="shotTip">Right-click or long-press the image to save it.</span>
+      <span><a id="shotDl" download="lumen-lotus.png" hidden>Download</a> <button id="shotClose">Close</button></span></figcaption>
+  </figure>
+</div>
+
+<div class="fail" id="fail"><p>This lotus needs WebGL 2, which this browser or device doesn’t provide.<br>Try a recent Chrome, Edge, Firefox or Safari.</p></div>
+
+<script>
+{
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) { document.getElementById('fail').style.display = 'grid'; throw new Error('no webgl2'); }
+cv.addEventListener('webglcontextlost', e => e.preventDefault());
+cv.addEventListener('webglcontextrestored', () => location.reload());
+const motionMQ = matchMedia('(prefers-reduced-motion: reduce)');
+let reduced = motionMQ.matches;
+
+/* ---------- tiny math ---------- */
+const TAU = Math.PI * 2;
+let _s = 90127;
+const rand = () => (_s = (_s * 1664525 + 1013904223) >>> 0) / 4294967296;
+const rnd = (a, b) => a + rand() * (b - a);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => scl(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
+function persp(fy, a, n, f) { const t = 1 / Math.tan(fy / 2), nf = 1 / (n - f); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) * nf, -1, 0, 0, 2 * f * n * nf, 0]; }
+function lookAt(e, c, u) { const z = norm(sub(e, c)), x = norm(cross(u, z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; }
+function mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+const project = (M, p) => [0, 1, 2, 3].map(j => M[j] * p[0] + M[4 + j] * p[1] + M[8 + j] * p[2] + M[12 + j]);
+
+/* ---------- palettes ---------- */
+const PAL = [
+  { name: 'Sacred lotus', desc: 'Nelumbo nucifera', sw: 'radial-gradient(circle at 35% 35%,#fff3f6,#f59ac0 55%,#c2296a)',
+    tip: [.93, .28, .55], mid: [1, .7, .82], base: [1, .95, .88], vein: [.86, .4, .62], back: [.9, .55, .7], edge: [1, .86, .93],
+    pod: [.86, .84, .36], stam: [1, .8, .3], glow: [1, .5, .74], padA: [.035, .14, .11], padB: [.2, .42, .3], water: [.03, .045, .08], bg0: [.1, .04, .09], bg1: [.008, .006, .014] },
+  { name: 'White lotus', desc: 'Nelumbo nucifera ‘Alba’', sw: 'radial-gradient(circle at 35% 35%,#fff,#eef3ea 55%,#a6c39a)',
+    tip: [.96, .97, .95], mid: [.97, .98, .96], base: [.85, .94, .76], vein: [.8, .87, .82], back: [.86, .9, .86], edge: [1, 1, 1],
+    pod: [.78, .86, .4], stam: [1, .85, .42], glow: [.74, .9, 1], padA: [.035, .15, .13], padB: [.2, .44, .36], water: [.022, .05, .07], bg0: [.035, .065, .09], bg1: [.005, .009, .015] },
+  { name: 'Yellow lotus', desc: 'Nelumbo lutea', sw: 'radial-gradient(circle at 35% 35%,#fffbe6,#ffd76a 55%,#b9860f)',
+    tip: [1, .82, .36], mid: [1, .92, .58], base: [1, .97, .8], vein: [.94, .76, .36], back: [.9, .84, .5], edge: [1, 1, .88],
+    pod: [.66, .76, .3], stam: [1, .74, .22], glow: [1, .78, .38], padA: [.05, .15, .07], padB: [.26, .44, .22], water: [.05, .045, .025], bg0: [.09, .065, .02], bg1: [.012, .008, .003] },
+  { name: 'Twilight', desc: 'An imagined night bloom', sw: 'radial-gradient(circle at 35% 35%,#eef0ff,#8f8cff 55%,#3a2a9a)',
+    tip: [.42, .32, 1], mid: [.68, .64, 1], base: [.86, .95, 1], vein: [.5, .45, .95], back: [.5, .5, .86], edge: [.9, .93, 1],
+    pod: [.55, 1, .88], stam: [.72, .9, 1], glow: [.55, .66, 1], padA: [.035, .11, .15], padB: [.18, .38, .44], water: [.02, .035, .08], bg0: [.04, .045, .13], bg1: [.004, .005, .02] },
+];
+const PKEYS = ['tip', 'mid', 'base', 'vein', 'back', 'edge', 'pod', 'stam', 'glow', 'padA', 'padB', 'water', 'bg0', 'bg1'];
+const UCOL = ['tip', 'mid', 'base', 'vein', 'back', 'edge', 'pod', 'stam', 'glow', 'padA', 'padB', 'water', 'bg0'];
+const cur = JSON.parse(JSON.stringify(PAL[0]));
+let palIdx = 0;
+
+/* ---------- the pond ---------- */
+const WY = -.95;   // water level
+// type 0 = flower, 1 = bud, 2 = seed pod left after the petals fell
+const FL = [
+  { B: [.05, WY, .1], H: [0, .42, 0], Z: [.05, 1, .12], L: 1, k: 1, delay: 0, cap: 1, type: 0, ph: 0 },
+  { B: [1.6, WY, -.72], H: [1.5, -.06, -.8], Z: [.42, 1, -.02], L: .76, k: .85, delay: .16, cap: .55, type: 0, ph: 2.1 },
+  { B: [-1.32, WY, -.82], H: [-1.25, .72, -.88], Z: [-.14, 1, .04], L: .56, k: .6, delay: .3, cap: .13, type: 1, ph: 4 },
+  { B: [-2.05, WY, .12], H: [-1.95, .02, .3], Z: [.5, .62, .62], L: .74, k: 0, delay: 0, cap: 1, type: 2, ph: 5.2 },
+];
+FL.forEach(f => { f.Z = norm(f.Z); f.H0 = f.H; });
+// floating pads hug the water; one raised pad stands on its own stalk
+const PADS = [
+  { C: [.95, WY, 1.02], R: 1.1, cup: .02, wave: .012, ph: .4, n: 38000 },
+  { C: [-.95, WY, .82], R: .78, cup: .03, wave: .014, ph: 2.2, n: 24000 },
+  { C: [.2, -.08, -1.95], R: .9, cup: .17, wave: .05, ph: 4.1, n: 32000, raised: 1, N: [.04, 1, .55], B: [.14, WY, -1.78] },
+  { C: [-2.55, WY, -1.55], R: .72, cup: .02, wave: .012, ph: 5.3, n: 15000 },
+];
+PADS.forEach(p => { if (p.N) p.N = norm(p.N); });
+
+/* ---------- petals: four layered rings around the seed pod, plus small sepal-like outer petals ---------- */
+const RINGS = [
+  { n: 4, L: .52, W: .24, r0: .12, z0: -.05, q: [1.62, .05, -.25], cup: 1.0, dl: 0, ct: 0 },
+  { n: 6, L: 1, W: .44, r0: .115, z0: -.03, q: [1.28, -.12, -.26], cup: 1.25, dl: .06, ct: 0 },
+  { n: 6, L: .96, W: .43, r0: .105, z0: -.01, q: [1.06, -.06, -.3], cup: 1.35, dl: .15, ct: .06 },
+  { n: 7, L: .88, W: .38, r0: .095, z0: .01, q: [.86, -.02, -.32], cup: 1.45, dl: .25, ct: .12 },
+  { n: 5, L: .7, W: .3, r0: .085, z0: .03, q: [.66, 0, -.34], cup: 1.6, dl: .35, ct: .2 },
+];
+const petals = [];
+FL.forEach((f, fi) => {
+  if (f.type === 2) return;
+  const pbase = rnd(0, TAU);
+  RINGS.forEach((g, ri) => {
+    for (let k = 0; k < g.n; k++) {
+      const L = g.L * f.L * rnd(.95, 1.04);
+      const W = g.W * f.L * rnd(.93, 1.06);
+      petals.push({ fi, ri, k: f.k * (f.type === 1 && ri > 2 ? .35 : 1), L, W, d: [
+        pbase + ri * .62 + k * TAU / g.n + rnd(-.08, .08), L, W, g.cup * rnd(.92, 1.08),
+        g.r0 * f.L, g.z0 * f.L, g.q[0] + rnd(-.07, .07), g.q[1] + rnd(-.05, .05),
+        g.q[2] + rnd(-.05, .05), rnd(-.18, .18), rnd(-.05, .05), rnd(.04, .1),
+        g.dl + rnd(0, .05), rnd(0, TAU), g.ct, ri,
+      ] });
+    }
+  });
+});
+
+/* ---------- particles: 12 floats each (aA, aB, aC); aC.x = kind + 10 * flower ---------- */
+const O = [], G = [];
+const put = (arr, a0, a1, a2, a3, b0, b1, b2, b3, kind, fi, x) => arr.push(a0, a1, a2, a3, b0, b1, b2, b3, kind + 10 * fi, rand(), rand(), x);
+const prof = u => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, .66)), 0), .62);
+
+petals.forEach((p, id) => {
+  // sample the petal evenly over its area: reject by the width profile
+  const n = Math.round(22000 * p.L * p.W * p.k);
+  for (let i = 0; i < n; i++) {
+    let u; do u = rand(); while (rand() > prof(u));
+    put(O, u, rnd(-1, 1), id, 0, 0, 0, 0, 0, 0, p.fi, 0);
+  }
+  const ne = Math.round(1100 * p.L * p.k);   // glowing rim + silky fringe beyond it
+  for (let i = 0; i < ne; i++) {
+    const e = rand() < .5 ? 0 : Math.pow(rand(), 2) * .3;
+    put(G, .03 + .97 * Math.pow(rand(), .7), (rand() < .5 ? -1 : 1) * (1 + e), id, e, 0, 0, 0, 0, 1, p.fi, 0);
+  }
+});
+FL.forEach((f, fi) => {
+  if (f.type === 0) for (let s = 0; s < Math.round(190 * f.k); s++) {   // stamens
+    const az = rnd(0, TAU), lr = rand(), sp = rand(), cu = rnd(.4, 1);
+    for (let k = 0; k < 44; k++) put(O, az, Math.pow(rand(), .8), rnd(0, TAU), lr, sp, cu, 0, 0, 2, fi, 0);
+  }
+  if (f.type !== 1) {   // seed pod: domed top, flared side, raised seeds
+    const sc = f.type === 2 ? 1.6 : f.k;
+    for (let i = 0; i < 2600 * sc; i++) put(O, 0, rand(), rnd(0, TAU), 0, 0, 0, 0, 0, 3, fi, 0);
+    for (let i = 0; i < 2200 * sc; i++) put(O, 1, rand(), rnd(0, TAU), 0, 0, 0, 0, 0, 3, fi, 0);
+    for (let s = 0; s < 18; s++) for (let i = 0; i < 70 * sc; i++) put(O, 2, s, Math.sqrt(rand()), rnd(0, TAU), 0, 0, 0, 0, 3, fi, 0);
+  }
+});
+// stems: four flowers and the raised pad's stalk
+for (let s = 0; s < 5; s++) for (let i = 0; i < 3200; i++) put(O, rand(), rnd(0, TAU), s, 0, 0, 0, 0, 0, 4, 0, 0);
+PADS.forEach((p, pi) => {
+  for (let i = 0; i < p.n; i++) put(O, rand() < .07 ? 1 - rand() * .025 : Math.sqrt(rand()), rnd(0, TAU), pi, 0, 0, 0, 0, 0, 5, 0, 0);
+  for (let i = 0; i < 34; i++) put(G, Math.pow(rand(), 1.4) * .82, rnd(0, TAU), pi, rnd(.5, 1.5), 0, 0, 0, 0, 8, 0, 0);   // dew beads
+});
+for (let i = 0; i < 160; i++) { const r = 4 * Math.sqrt(rand()), a = rnd(0, TAU); put(G, Math.cos(a) * r, rnd(WY + .15, 1.7), Math.sin(a) * r - .3, 0, rand(), rnd(.6, 1.4), 0, 0, 6, 0, 0); }
+const NWATER = 72000;   // water points go last so the reflected glow pass can skip them
+for (let i = 0; i < NWATER; i++) { const r = 7.5 * Math.pow(rand(), .72), a = rnd(0, TAU); put(G, Math.cos(a) * r, Math.sin(a) * r, 0, 0, 0, 0, 0, 0, 7, 0, 0); }
+
+/* ---------- shaders ---------- */
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC;
+uniform mat4 uVP; uniform vec3 uCam, uLight, uMoon;
+uniform highp sampler2D uPet;
+uniform mat3 uFr[4]; uniform vec3 uHead[4]; uniform vec4 uFB[4];
+uniform vec3 uStem[20]; uniform vec2 uStemR[5]; uniform vec2 uBaseXZ[5];
+uniform mat3 uPadFr[4]; uniform vec3 uPadC[4]; uniform vec4 uPadP[4];
+uniform vec4 uDrop[4];
+uniform float uT, uWind, uFly, uPx, uFocus, uWY, uMirror;
+uniform vec3 uTip,uMid,uBase,uVein,uBack,uEdge,uPod,uStam,uGlow,uPadA,uPadB,uWater,uBg0;
+out vec4 vCol; out float vSoft;
+const float PI=3.14159265, TAU=6.2831853;
+float ease(float x){x=clamp(x,0.,1.);return x*x*x*(x*(x*6.-15.)+10.);}
+float waterH(vec2 p){
+  float a=.35+uWind*1.5;
+  float h=(sin(dot(p,vec2(.93,.37))*2.6+uT*.9)*.007+sin(dot(p,vec2(-.28,.96))*4.1+uT*1.27)*.004
+    +sin(dot(p,vec2(.6,-.8))*6.9+uT*1.9)*.0022+sin(dot(p,vec2(-.9,-.43))*11.+uT*2.6)*.0012)*a;
+  for(int i=0;i<5;i++){float d=length(p-uBaseXZ[i]);h+=sin(d*24.-uT*2.2)*.003*exp(-d*1.7)*smoothstep(0.,.06,d);}
+  for(int i=0;i<4;i++){float age=uT-uDrop[i].z; if(age<0.||age>8.)continue;
+    float d=length(p-uDrop[i].xy), x=d-age*.42;
+    h+=sin(x*34.)*exp(-x*x*45.)*exp(-age*.5)*.02*uDrop[i].w*smoothstep(0.,.2,age);}
+  return h;
+}
+vec3 petal(int id,float u,float v,float b,out vec3 inn){
+  vec4 A=texelFetch(uPet,ivec2(0,id),0),B=texelFetch(uPet,ivec2(1,id),0),C=texelFetch(uPet,ivec2(2,id),0),D=texelFetch(uPet,ivec2(3,id),0);
+  float L=A.y;
+  float br=(sin(uT*.42+D.y)*.03+sin(uT*.77+D.y*2.3)*.012)*(.6+uWind);   // slow breathing
+  float q0=mix(.55-D.z,B.z+br,b), q1=mix(-.3,B.w,b), q2=mix(-1.05,C.x,b);
+  float r=B.x, z=B.y, du=u/8.;
+  for(int i=0;i<8;i++){float s=(float(i)+.5)*du;float q=q0+q1*s+q2*s*s;r+=sin(q)*L*du;z+=cos(q)*L*du;}
+  float q=q0+q1*u+q2*u*u, uc=clamp(u,0.,1.);
+  float w=A.z*pow(max(sin(PI*pow(uc,.66)),0.),.62)*mix(.8,1.,b);
+  float al=mix(2.1,A.w,b)*(.55+.45*smoothstep(0.,.35,uc));
+  float sv=w*sin(v*al)/al, off=w*(1.-cos(v*al))/al;
+  off+=w*C.w*b*sin(uc*7.+D.y+v*2.)*v*v*uc;               // soft ripples near the margin
+  off-=w*.05*exp(-v*v/.015)*smoothstep(.1,.5,uc);       // keel along the midrib
+  float tw=C.y*uc*b, ct=cos(tw), st=sin(tw);
+  float sA=sv*ct-off*st, nA=sv*st+off*ct, nr=-cos(q), nz=sin(q);
+  float rad=r+nr*nA, zz=z+nz*nA, tg=sA+C.z*uc*uc*L*b;
+  float ca=cos(A.x), sa=sin(A.x);
+  inn=vec3(nr*ca,nr*sa,nz);
+  return vec3(ca*rad-sa*tg, sa*rad+ca*tg, zz);
+}
+vec3 padL(int pi,float rho,float ph){
+  vec4 Q=uPadP[pi]; float R=Q.x;
+  float h=R*(Q.y*(rho*rho-.25*rho)+Q.z*rho*rho*rho*(.6*sin(ph*5.+Q.w+uT*.3)+.4*sin(ph*9.+Q.w*1.7-uT*.21)));
+  float rr=rho*R*(1.+.025*sin(ph*7.+Q.w));
+  return vec3(cos(ph)*rr,h,sin(ph)*rr);
+}
+vec3 shade(vec3 P,vec3 N,vec3 fr,vec3 bk,float gloss){
+  vec3 V=normalize(uCam-P); float f=dot(N,V);
+  vec3 n=f>=0.?N:-N, base=mix(bk,fr,smoothstep(-.2,.2,f));
+  float d=dot(n,uLight), diff=max(d*.65+.35,0.);
+  diff=mix(.55,diff,smoothstep(0.,.25,abs(f)));
+  float fill=max(dot(n,normalize(vec3(.7,-.15,.5))),0.)*.18;
+  float rim=pow(max(1.-abs(f),0.),3.);
+  float sp=pow(max(dot(n,normalize(uLight+V)),0.),30.+gloss*40.)*(.18+gloss*.35);
+  float tr=f<0.? max(dot(N,uLight),0.)*.42 : max(-d,0.)*.2;
+  float moon=pow(max(dot(n,uMoon),0.),2.)*.12;
+  return base*(.15+.9*diff+fill+moon)+fr*tr+uGlow*rim*.3+sp;
+}
+void main(){
+  int code=int(aC.x+.5), fi=code/10, kind=code-fi*10;
+  float r1=aC.y, r2=aC.z;
+  mat3 Fr=uFr[fi]; vec3 Hd=uHead[fi]; vec4 FB=uFB[fi]; float L0=FB.z;
+  vec3 P=vec3(0), col=vec3(1); float size=.011, alpha=1.;
+  float bs=ease((FB.x-.3)/.65);
+  if(kind<=1){
+    int id=int(aA.z+.5); vec4 D=texelFetch(uPet,ivec2(3,id),0);
+    float u=aA.x, v=aA.y, e=aA.w, b=ease((FB.x-D.x)/.58);
+    if(kind==1) u=clamp(u+sin(uT*1.3+r1*40.)*.04*e,0.,1.);
+    vec3 inn,t1,t2; vec3 p=petal(id,u,v,b,inn);
+    vec3 n=normalize(cross(petal(id,u+.006,v,b,t1)-p, petal(id,u,v+.006,b,t2)-p));
+    if(dot(n,inn)<0.) n=-n;
+    p+=n*(sin(uT*.9+u*2.+D.y)*.6+sin(uT*1.7+D.y*1.3+v)*.4)*.02*u*u*(.25+uWind)*L0;   // flutter
+    P=Hd+Fr*p; vec3 N=normalize(Fr*n);
+    float av=abs(v);
+    if(kind==0){
+      vec3 c=mix(uBase,uMid,smoothstep(0.,.5,u));
+      float blush=pow(max(smoothstep(.3,1.,u+.22*av*av),0.),1.4);
+      c=mix(c,uTip,blush);
+      float vein=pow(max(.5+.5*cos(v*PI*9.+u*1.5),0.),16.)*smoothstep(.06,.4,u)*(1.-smoothstep(.85,1.,u));
+      c=mix(c,uVein,vein*.28);
+      c=mix(c,uEdge,smoothstep(.82,1.,av)*.45);
+      vec3 bk=mix(uBack,uTip,blush*.85); bk=mix(bk,uBase,(1.-smoothstep(0.,.4,u))*.5);
+      if(D.w<.5){ vec3 g=uPadB*1.25+.04; float gm=.6*(1.-smoothstep(.2,1.,u)); c=mix(c,g,gm); bk=mix(bk,g,gm+.15); }
+      float j=(.88+.24*r1)*(.6+.4*smoothstep(0.,.3,u));
+      col=shade(P,N,c*j,bk*j,.2); size=.018;
+    } else {
+      col=mix(uGlow,uEdge,min(.45+e*1.6,1.));
+      alpha=(e>0.? .36*(1.-e/.33) : .18)*(.45+.55*b)*(FB.w>.5?.6:1.); size=e>0.? .011 : .016;
+    }
+  } else if(kind==2){
+    // stamens: a ring of slender filaments with long golden anthers and pale tips
+    float bsS=ease((FB.x-.35)/.55), az=aA.x, t=aA.y, th=aA.z;
+    float tilt=mix(.06,.22+.5*aB.x,bsS), len=.36*L0*(.8+.3*aA.w);
+    vec3 rd=vec3(cos(az),sin(az),0.), sd=vec3(-sin(az),cos(az),0.), zl=vec3(0,0,1);
+    vec3 d1=rd*sin(tilt)+zl*cos(tilt), d2=cross(d1,sd);
+    vec3 c0=rd*.1*L0+d1*len*t+(rd*.2-zl*.12)*aB.y*bsS*len*t*t;
+    c0+=sd*sin(uT*1.1+az*7.)*.006*L0*t*(.3+uWind);
+    float rr=t<.42? .0045 : t<.93? .011*sin(PI*min((t-.42)/.51,1.)*.9+.25) : .014*sqrt(max(1.-pow((t-.965)/.035,2.),0.));
+    vec3 o=sd*cos(th)+d2*sin(th);
+    vec3 p=c0+o*rr*L0; P=Hd+Fr*p;
+    vec3 cc=t<.42? mix(uStam,vec3(1),.35)*.8 : t<.93? uStam*(.85+.3*r1) : mix(uStam,vec3(1,.98,.9),.75);
+    col=shade(P,normalize(Fr*o),cc,cc,.1); size=.0095;
+  } else if(kind==3){
+    // seed pod: flat top studded with seeds on a flared cone
+    bool spent=FB.w>1.5; float sc=spent?1.35:1., g=spent?1.:mix(.78,1.,bs);
+    float Rt=.19*L0*sc*g, zt=mix(.1,.19,spent?1.:bs)*L0*sc, Rb=.06*L0*sc, zb=-.04*L0;
+    vec3 p, n, cc; int part=int(aA.x+.5);
+    vec3 topC=spent? vec3(.3,.25,.13) : uPod, sideC=spent? vec3(.22,.21,.12) : mix(uPod*.85,uPadB,.35);
+    if(part==0){
+      float rho=sqrt(aA.y), ph=aA.z;
+      p=vec3(cos(ph)*rho*Rt,sin(ph)*rho*Rt,zt+.02*L0*sc*(1.-rho*rho)-smoothstep(.9,1.,rho)*.012*L0);
+      n=normalize(vec3(cos(ph)*rho*.35,sin(ph)*rho*.35,1.)); cc=topC*(.9+.2*r1);
+    } else if(part==1){
+      float t=aA.y, ph=aA.z, R=mix(Rb,Rt,pow(t,1.5));
+      p=vec3(cos(ph)*R,sin(ph)*R,mix(zb,zt,t)); n=normalize(vec3(cos(ph),sin(ph),-.7)); cc=sideC*(.85+.3*r1)*(.7+.3*t);
+    } else {
+      float idx=aA.y, s=aA.z, ph=aA.w; vec2 c;
+      if(idx<.5) c=vec2(0); else if(idx<6.5){float a=(idx-1.)*TAU/6.+.3;c=vec2(cos(a),sin(a))*.42;} else {float a=(idx-7.)*TAU/11.;c=vec2(cos(a),sin(a))*.76;}
+      float rs=.028*L0*sc, hz=sqrt(max(1.-s*s,0.))*rs*.7*(spent?-.6:1.);
+      p=vec3(c*Rt+vec2(cos(ph),sin(ph))*s*rs, zt+.02*L0*sc*(1.-dot(c,c))+hz+.002*L0);
+      n=normalize(vec3(cos(ph)*s,sin(ph)*s,.6)); cc=spent? vec3(.08,.07,.04) : mix(uPod,uPadB,.45)*.85;
+    }
+    P=Hd+Fr*p; col=shade(P,normalize(Fr*n),cc,cc,.15); size=.0105;
+  } else if(kind==4){
+    int s=int(aA.z+.5); float t=aA.x, th=aA.y, m=1.-t;
+    vec3 A0=uStem[s*4],A1=uStem[s*4+1],A2=uStem[s*4+2],A3=uStem[s*4+3];
+    vec3 c=m*m*m*A0+3.*m*m*t*A1+3.*m*t*t*A2+t*t*t*A3;
+    vec3 tg=normalize(3.*m*m*(A1-A0)+6.*m*t*(A2-A1)+3.*t*t*(A3-A2));
+    vec3 n1=normalize(cross(tg,vec3(0,0,1))), n2=cross(tg,n1), n=n1*cos(th)+n2*sin(th);
+    float rad=mix(uStemR[s].x,uStemR[s].y,t); bool pr=r1>.94; if(pr) rad*=1.35;   // tiny prickles
+    P=c+n*rad; vec3 cc=mix(uPadA,uPadB,.35+.4*t)*(.85+.3*r2); if(pr) cc*=.6;
+    col=shade(P,n,cc,cc,.1); size=.011;
+  } else if(kind==5){
+    int pi=int(aA.z+.5); float rho=aA.x, ph=aA.y, rd=max(rho,.04);
+    vec3 lp=padL(pi,rho,ph), la=padL(pi,rd+.006,ph)-padL(pi,rd,ph), lb=padL(pi,rd,ph+.01)-padL(pi,rd,ph);
+    vec3 n=normalize(cross(lb,la)); if(n.y<0.) n=-n;
+    P=uPadC[pi]+uPadFr[pi]*lp; vec3 N=normalize(uPadFr[pi]*n);
+    float vein=pow(max(.5+.5*cos(ph*19.+sin(rho*6.)*.15),0.),40.)*smoothstep(.05,.18,rho)*(1.-smoothstep(.9,1.,rho));
+    vec3 c=mix(uPadA,uPadB,.25+.5*rho*(.6+.4*r1));
+    c=mix(c,uPadB*1.45+.03,vein*.55);
+    c=mix(c,mix(uPadB,uPod,.4)*1.3,1.-smoothstep(.03,.09,rho));     // pale navel at the centre
+    c=mix(c,uPadB*1.3,smoothstep(.96,1.,rho)*.6);
+    vec3 bk=mix(uPadB,vec3(.5,.55,.45),.35)*.9;
+    col=shade(P,N,c,bk,.55); size=.024;
+  } else if(kind==6){
+    // fireflies drifting over the water
+    vec3 p=aA.xyz; float ph=aB.x*TAU, sp=aB.y;
+    p+=vec3(sin(uT*.21*sp+ph)+.5*sin(uT*.53*sp+ph*2.1), .35*sin(uT*.29*sp+ph*1.3), cos(uT*.17*sp+ph*1.7)+.5*cos(uT*.47*sp+ph*.7))*.38;
+    p.y=max(p.y,uWY+.08); P=p;
+    float blink=pow(max(.5+.5*sin(uT*sp*.9+ph*3.),0.),5.);
+    alpha=(.06+.94*blink)*.8*uFly; col=mix(vec3(.85,1.,.55),uGlow,.4); size=.024;
+  } else if(kind==7){
+    // the pond surface: sparse points that catch the moon and carry the ripples
+    vec2 xz=aA.xy; float h=waterH(xz);
+    float hx=waterH(xz+vec2(.03,0.))-h, hz=waterH(xz+vec2(0.,.03))-h;
+    vec3 N=normalize(vec3(-hx/.03,1.,-hz/.03));
+    P=vec3(xz.x,uWY+h,xz.y);
+    vec3 V=normalize(uCam-P), R=reflect(-V,N);
+    float fr=.04+.96*pow(max(1.-dot(N,V),0.),5.);
+    float gm=pow(max(dot(R,uMoon),0.),140.), gk=pow(max(dot(R,uLight),0.),90.)*.35;
+    float fade=1.-smoothstep(3.8,7.5,length(xz));
+    col=uWater*2.+mix(uBg0*4.,uGlow,.35)*fr*.9+mix(uGlow,vec3(1),.6)*(gm*3.5+gk)+uGlow*max(h,0.)*6.;
+    alpha=fade*(.3+.25*r1); size=.02;
+  } else {
+    // dew beads rolling on the pads
+    int pi=int(aA.z+.5); float rho=aA.x*(1.-.05*sin(uT*.15+aA.y*3.)), ph=aA.y+.03*sin(uT*.1+r1*9.);
+    vec3 lp=padL(pi,rho,ph); P=uPadC[pi]+uPadFr[pi]*(lp+vec3(0,.012*aA.w,0));
+    vec3 N=uPadFr[pi][1], V=normalize(uCam-P), H=normalize(uLight+V);
+    float gl=pow(max(dot(N,H),0.),60.)*2.5+pow(max(dot(reflect(-V,N),uMoon),0.),30.)*1.5;
+    col=mix(vec3(.85,.95,1.),uGlow,.25)*(.35+gl); alpha=.5; size=.016*aA.w;
+  }
+  if(uMirror>.5){
+    // a wobbling reflection under the surface, fading with depth
+    float dep=P.y-uWY;
+    if(dep<0.||kind>=7){gl_Position=vec4(0,0,-2,1);gl_PointSize=0.;vCol=vec4(0);vSoft=0.;return;}
+    vec2 wob=vec2(sin(P.z*7.+uT*1.3+P.x*2.),cos(P.x*6.+uT*1.1+P.z))*(.006+.025*dep)*(.4+uWind*1.6);
+    P=vec3(P.x+wob.x,uWY-dep,P.z+wob.y);
+    float f=exp(-dep*.5);
+    col*=mix(uWater*4.,vec3(1),.6)*.8*f; alpha=kind==1||kind==6? alpha*.5*f : .9*f;
+  }
+  vec4 cp=uVP*vec4(P,1.); gl_Position=cp;
+  float coc=abs(cp.w-uFocus)*(kind>=6||kind==1?(kind==7?.25:.85):.05);
+  if(kind==1) coc*=.06;
+  gl_PointSize=max(uPx*size*(.8+.4*r2)*(1.+coc)/cp.w, kind>=6?1.5:1.25);
+  if(kind==1||kind>=6) alpha/=(1.+coc)*(1.+coc);
+  vSoft=clamp(coc+uMirror*.5,0.,1.); vCol=vec4(col,alpha);
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec4 vCol; in float vSoft; uniform float uGlowPass; out vec4 o;
+void main(){vec2 q=gl_PointCoord*2.-1.;float d=dot(q,q);if(d>1.)discard;
+ if(uGlowPass<.5) o=vec4(vCol.rgb*(1.-.22*d)*vCol.a,vCol.a);
+ else{float a=mix(exp(-d*3.5),(1.-smoothstep(.7,1.,d))*.55,vSoft);o=vec4(vCol.rgb*vCol.a*a,0.);}}`;
+const QV = `#version 300 es
+out vec2 vUv;void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);vUv=p*.5+.5;gl_Position=vec4(p,0,1);}`;
+const BRIGHT = `#version 300 es
+precision mediump float;in vec2 vUv;uniform sampler2D uTex;uniform vec2 uTexel;uniform float uTh;out vec4 o;
+void main(){vec3 c=(texture(uTex,vUv+uTexel*vec2(-.5,-.5)).rgb+texture(uTex,vUv+uTexel*vec2(.5,-.5)).rgb+texture(uTex,vUv+uTexel*vec2(-.5,.5)).rgb+texture(uTex,vUv+uTexel*vec2(.5,.5)).rgb)*.25;
+float br=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(uTh,uTh+.45,br),1.);}`;
+const BLUR = `#version 300 es
+precision mediump float;in vec2 vUv;uniform sampler2D uTex;uniform vec2 uDir;out vec4 o;
+void main(){vec3 c=texture(uTex,vUv).rgb*.227027;
+c+=(texture(uTex,vUv+uDir*1.3846).rgb+texture(uTex,vUv-uDir*1.3846).rgb)*.316216;
+c+=(texture(uTex,vUv+uDir*3.2308).rgb+texture(uTex,vUv-uDir*3.2308).rgb)*.07027;o=vec4(c,1.);}`;
+const COMP = `#version 300 es
+precision highp float;in vec2 vUv;uniform sampler2D uScene,uB1,uB2;uniform vec3 uBg0,uBg1,uGlow,uWater;uniform vec2 uHeadUv,uRes,uMoonUv;uniform float uT,uHor,uMoonOn;out vec4 o;
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+vec3 backdrop(vec2 uv,vec2 asp,float d){
+  vec2 q=uv*asp; float hz=uv.y-uHor;
+  vec3 bg=mix(uBg0,uBg1,smoothstep(0.,1.25,d));
+  vec3 tint=mix(uBg0*2.2,uGlow,.3);
+  bg=mix(bg*.62+uWater*.5,bg,smoothstep(-.25,.04,hz));                 // the far pond is a shade darker than the sky
+  // drifting mist, thickest along the far shore
+  float m=fbm(q*1.5+vec2(uT*.012,-uT*.008)); m=fbm(q*2.6+m*1.8-vec2(uT*.018,0.));
+  bg+=tint*smoothstep(.38,.9,m)*.2*(1.-smoothstep(.15,1.2,d));
+  bg+=tint*exp(-hz*hz/.006)*(.16+.12*fbm(vec2(q.x*3.-uT*.02,hz*8.)));
+  // the moon, its halo and its long broken reflection across the far water
+  vec2 mq=(uv-uMoonUv)*asp; float md=length(mq); vec3 mc=mix(uGlow,vec3(1),.72);
+  bg+=mc*(smoothstep(.034,.029,md)*.5+exp(-md*md/.018)*.1+exp(-md*7.)*.05)*uMoonOn;
+  float sx=(uv.x-uMoonUv.x)*asp.x;
+  bg+=mc*exp(-sx*sx/(.0006+.004*max(-hz,0.)))*smoothstep(.0,-.03,hz)*exp(hz*2.5)*.12*uMoonOn*(.3+.7*smoothstep(.45,.75,fbm(vec2(uv.x*30.,uv.y*140.-uT*.6))));
+  // large out-of-focus orbs drifting behind the pond
+  for(int i=0;i<9;i++){float fi=float(i);
+    vec2 c=vec2(h(vec2(fi,1.3)),.35+.65*h(vec2(fi,7.1)))*asp; c+=vec2(sin(uT*.05+fi*2.),cos(uT*.04+fi*3.))*.06;
+    float rad=.04+.08*h(vec2(fi,4.4)), dd=length(q-c);
+    float disc=smoothstep(rad,rad*.82,dd)*(.6+.4*smoothstep(rad*.5,rad*.95,dd));
+    bg+=mix(uGlow,tint,h(vec2(fi,2.2)))*disc*.04;}
+  return bg;
+}
+void main(){vec4 s=texture(uScene,vUv);vec2 asp=vec2(uRes.x/uRes.y,1.);
+float d=length((vUv-uHeadUv)*asp);
+vec3 bg=backdrop(vUv,asp,d)+uGlow*exp(-d*d*3.5)*.06;
+vec3 c=bg*(1.-s.a)+s.rgb+texture(uB1,vUv).rgb*.4+texture(uB2,vUv).rgb*.6;
+vec3 k=step(.8,c);c=mix(c,.8+.2*(1.-exp(-(c-.8)/.2)),k);
+c*=1.-.38*smoothstep(.45,1.45,length((vUv-.5)*asp*1.1));
+c+=(h(gl_FragCoord.xy+fract(uT*.37)*311.)-.5)*.022;o=vec4(c,1.);}`;
+
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[nm] = gl.getUniformLocation(p, nm); }
+  return { p, u };
+}
+const PM = prog(VS, FS), PB = prog(QV, BRIGHT), PL = prog(QV, BLUR), PC = prog(QV, COMP);
+
+// petal shapes never change: keep them in a small float texture on its own unit (4 texels per petal)
+const petTex = gl.createTexture();
+gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, petTex);
+gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 4, petals.length, 0, gl.RGBA, gl.FLOAT, new Float32Array(petals.flatMap(p => p.d)));
+gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+gl.activeTexture(gl.TEXTURE0);
+gl.useProgram(PM.p); gl.uniform1i(PM.u.uPet, 3);
+
+function vao(arr) {
+  const v = gl.createVertexArray(); gl.bindVertexArray(v);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+  for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 48, i * 16); }
+  return { v, n: arr.length / 12 };
+}
+const VO = vao(O), VG = vao(G), VQ = gl.createVertexArray();
+cv.dataset.particles = VO.n + VG.n;
+
+/* ---------- render targets ---------- */
+const hdr = !!gl.getExtension('EXT_color_buffer_float');
+function target(w, h, depth) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, hdr ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, hdr ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  let r = null;
+  if (depth) { r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r); }
+  return { t, f, r, w, h };
+}
+let RT = null;
+const FOV = 38 * Math.PI / 180;
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 1.75);
+  cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+  if (RT) for (const k in RT) { gl.deleteTexture(RT[k].t); gl.deleteFramebuffer(RT[k].f); if (RT[k].r) gl.deleteRenderbuffer(RT[k].r); }
+  const W = cv.width, H = cv.height, hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1), qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2);
+  RT = { scene: target(W, H, true), h0: target(hw, hh), h1: target(hw, hh), q0: target(qw, qh), q1: target(qw, qh) };
+}
+addEventListener('resize', resize); resize();
+
+/* ---------- state ---------- */
+const st = { t: 0, bloom: reduced ? 1 : 0, target: reduced ? 1 : 0, wind: reduced ? .1 : .3, fly: 1, flyT: 1, paused: false };
+const cam = { yaw: -.12, pitch: .32, dist: 6.4, ty: -.12, tp: .32, td: 6.4 };
+let lastInput = performance.now(), wantShot = false;
+if (!reduced) setTimeout(() => { st.target = 1; syncUI(); }, 900);
+// the OS setting can change while the page is open: calm the scene right away
+motionMQ.addEventListener('change', e => {
+  reduced = e.matches; if (!reduced) return;
+  st.wind = Math.min(st.wind, .1); st.target = 1;
+  wind.value = Math.round(st.wind * 100); wind.style.setProperty('--p', wind.value + '%'); syncUI();
+});
+
+// the same long swell the shader uses, so floating pads ride the water they sit on
+const swell = (x, z, t, a) => (Math.sin((x * .93 + z * .37) * 2.6 + t * .9) * .007 + Math.sin((-x * .28 + z * .96) * 4.1 + t * 1.27) * .004 + Math.sin((x * .6 - z * .8) * 6.9 + t * 1.9) * .0022) * a;
+const drops = [[0, 0, -99, 0], [0, 0, -99, 0], [0, 0, -99, 0], [0, 0, -99, 0]];
+let dropK = 0, nextDrop = 2.5;
+function addDrop(t) {
+  for (let tries = 0; tries < 12; tries++) {
+    const r = rnd(.6, 3.4), a = rnd(0, TAU), x = Math.cos(a) * r, z = Math.sin(a) * r - .2;
+    if (PADS.some(p => !p.raised && Math.hypot(x - p.C[0], z - p.C[2]) < p.R + .12)) continue;
+    drops[dropK] = [x, z, t, rnd(.6, 1.2)]; dropK = (dropK + 1) % 4; return;
+  }
+}
+const bez = (B, H, Z, h, e) => [B, add(B, [0, h * .5, 0]), sub(H, scl(Z, h * .38)), sub(H, scl(Z, e))];
+
+/* ---------- frame ---------- */
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!st.paused) {
+    st.t += dt;
+    const sp = st.target > st.bloom ? 1 / 11 : 1 / 3;
+    st.bloom += Math.sign(st.target - st.bloom) * Math.min(Math.abs(st.target - st.bloom), dt * sp);
+    if (!reduced && st.t > nextDrop) { addDrop(st.t); nextDrop = st.t + rnd(1.8, 4.5); }
+  }
+  st.fly += (st.flyT - st.fly) * Math.min(1, dt * 2);
+  if (!reduced && !st.paused && now - lastInput > 3500) cam.ty += dt * .05;
+  const kf = Math.min(1, dt * 5);
+  cam.yaw += (cam.ty - cam.yaw) * kf; cam.pitch += (cam.tp - cam.pitch) * kf; cam.dist += (cam.td - cam.dist) * kf;
+  const kp = Math.min(1, dt * 2.6);
+  for (const k of PKEYS) for (let i = 0; i < 3; i++) cur[k][i] += (PAL[palIdx][k][i] - cur[k][i]) * kp;
+
+  const t = st.t, wf = .3 + st.wind * 1.4, wa = .35 + st.wind * 1.5;
+  const FR = [], HD = [], FB = [], STEM = [], STR = [], BXZ = [];
+  FL.forEach(f => {
+    // tall stems swing slowly, like pendulums in moving air: three incommensurate waves, never a loop you can spot
+    const hgt = f.H0[1] - WY, a = wf * hgt * .55;
+    const D = [(Math.sin(t * .31 + f.ph) * .07 + Math.sin(t * .73 + f.ph * 1.7) * .03 + Math.sin(t * 1.6 + f.ph * .6) * .008) * a,
+      Math.sin(t * .5 + f.ph) * .008 * a,
+      (Math.sin(t * .27 + 1.3 + f.ph) * .05 + Math.sin(t * .67 + f.ph * 2.1) * .02 + Math.sin(t * 1.43 + f.ph) * .006) * a];
+    const H = add(f.H0, D), Z = norm(add(f.Z, scl(D, 1.3))), X = norm(cross([0, 1, 0], Z)), Y = cross(Z, X);
+    FR.push(...X, ...Y, ...Z); HD.push(...H);
+    FB.push(f.type === 2 ? 1 : Math.min(f.cap, Math.max(0, (st.bloom - f.delay) / .8)), 0, f.L, f.type);
+    STEM.push(...bez(f.B, H, Z, hgt, .02 * f.L).flat()); STR.push(f.type === 1 ? .02 : .024, f.type === 1 ? .016 : .019); BXZ.push(f.B[0], f.B[2]);
+  });
+  const PFR = [], PCN = [], PP = [];
+  PADS.forEach((p, i) => {
+    let C, N;
+    if (p.raised) {
+      const a = wf * .6, D = [Math.sin(t * .37 + p.ph) * .05 * a + Math.sin(t * .9 + p.ph) * .015 * a, 0, Math.sin(t * .29 + p.ph * 2) * .04 * a];
+      C = add(p.C, scl(D, .5)); N = norm(add(p.N, scl(D, 1.6)));
+      STEM.push(...bez(p.B, C, N, C[1] - WY, .01).flat()); STR.push(.02, .015); BXZ.push(p.B[0], p.B[2]);
+    } else {
+      const x = p.C[0], z = p.C[2], e = p.R * .35;
+      const hx = (swell(x + e, z, t, wa) - swell(x - e, z, t, wa)) / (2 * e), hz = (swell(x, z + e, t, wa) - swell(x, z - e, t, wa)) / (2 * e);
+      C = [x, WY + swell(x, z, t, wa) + .012, z]; N = norm([-hx * .8, 1, -hz * .8]);
+    }
+    const rot = Math.sin(t * .05 + p.ph) * .04, X0 = norm(cross(N, [0, 0, 1])), Z0 = cross(X0, N);
+    const X = add(scl(X0, Math.cos(rot)), scl(Z0, Math.sin(rot))), Z = cross(X, N);
+    PFR.push(...X, ...N, ...Z); PCN.push(...C); PP.push(p.R, p.cup, p.wave, p.ph);
+  });
+  const centre = add(FL[0].H0, [0, .15, 0]);
+
+  const W = cv.width, H = cv.height, asp = W / H;
+  const dist = cam.dist * (asp < .8 ? Math.min(1.6, .8 / asp) : asp > 1.2 ? .92 : 1);
+  const tgt = [0, asp > 1.2 ? -.08 : -.16, -.1];
+  const eye = add(tgt, [Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist, Math.sin(cam.pitch) * dist, Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist]);
+  const VP = mul(persp(FOV, asp, .1, 60), lookAt(eye, tgt, [0, 1, 0]));
+  const hc = project(VP, centre);
+  const fw = norm([tgt[0] - eye[0], 0, tgt[2] - eye[2]]), hp = project(VP, add(eye, scl(fw, 1e4)));
+  const MOON = norm([-.32, .3, -.9]), mp = project(VP, add(eye, scl(MOON, 40)));
+
+  // particles: reflection first, then the scene itself, then the additive glow
+  gl.bindFramebuffer(gl.FRAMEBUFFER, RT.scene.f); gl.viewport(0, 0, W, H);
+  gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+  const u = PM.u; gl.useProgram(PM.p);
+  gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uCam, eye); gl.uniform3fv(u.uLight, norm([-.45, .75, .55])); gl.uniform3fv(u.uMoon, MOON);
+  gl.uniformMatrix3fv(u.uFr, false, FR); gl.uniform3fv(u.uHead, HD); gl.uniform4fv(u.uFB, FB);
+  gl.uniform3fv(u.uStem, STEM); gl.uniform2fv(u.uStemR, STR); gl.uniform2fv(u.uBaseXZ, BXZ);
+  gl.uniformMatrix3fv(u.uPadFr, false, PFR); gl.uniform3fv(u.uPadC, PCN); gl.uniform4fv(u.uPadP, PP);
+  gl.uniform4fv(u.uDrop, drops.flat());
+  gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, st.wind); gl.uniform1f(u.uFly, st.fly); gl.uniform1f(u.uWY, WY);
+  gl.uniform1f(u.uPx, H / (2 * Math.tan(FOV / 2))); gl.uniform1f(u.uFocus, Math.hypot(...sub(eye, tgt)));
+  for (const k of UCOL) gl.uniform3fv(u['u' + k[0].toUpperCase() + k.slice(1)], cur[k]);
+  gl.uniform1f(u.uGlowPass, 0); gl.bindVertexArray(VO.v);
+  gl.uniform1f(u.uMirror, 1); gl.drawArrays(gl.POINTS, 0, VO.n);
+  gl.uniform1f(u.uMirror, 0); gl.drawArrays(gl.POINTS, 0, VO.n);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
+  gl.uniform1f(u.uGlowPass, 1); gl.bindVertexArray(VG.v);
+  gl.drawArrays(gl.POINTS, 0, VG.n);
+  gl.uniform1f(u.uMirror, 1); gl.drawArrays(gl.POINTS, 0, VG.n - NWATER);
+  gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+
+  // bloom
+  gl.bindVertexArray(VQ);
+  const pass = (P, src, dst, set) => { gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : W, dst ? dst.h : H); gl.useProgram(P.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1i(P.u.uTex, 0); set && set(P.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  pass(PB, RT.scene, RT.h0, q => { gl.uniform2f(q.uTexel, 1 / W, 1 / H); gl.uniform1f(q.uTh, .72); });
+  pass(PL, RT.h0, RT.h1, q => gl.uniform2f(q.uDir, 1.4 / RT.h0.w, 0));
+  pass(PL, RT.h1, RT.h0, q => gl.uniform2f(q.uDir, 0, 1.4 / RT.h0.h));
+  pass(PB, RT.h0, RT.q0, q => { gl.uniform2f(q.uTexel, 1 / RT.h0.w, 1 / RT.h0.h); gl.uniform1f(q.uTh, -1); });
+  pass(PL, RT.q0, RT.q1, q => gl.uniform2f(q.uDir, 2.2 / RT.q0.w, 0));
+  pass(PL, RT.q1, RT.q0, q => gl.uniform2f(q.uDir, 0, 2.2 / RT.q0.h));
+
+  // composite
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(PC.p);
+  [RT.scene, RT.h0, RT.q0].forEach((r, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, r.t); });
+  gl.uniform1i(PC.u.uScene, 0); gl.uniform1i(PC.u.uB1, 1); gl.uniform1i(PC.u.uB2, 2);
+  gl.uniform3fv(PC.u.uBg0, cur.bg0); gl.uniform3fv(PC.u.uBg1, cur.bg1); gl.uniform3fv(PC.u.uGlow, cur.glow); gl.uniform3fv(PC.u.uWater, cur.water);
+  gl.uniform2f(PC.u.uHeadUv, hc[0] / hc[3] * .5 + .5, hc[1] / hc[3] * .5 + .5); gl.uniform2f(PC.u.uRes, W, H); gl.uniform1f(PC.u.uT, t);
+  gl.uniform1f(PC.u.uHor, hp[1] / hp[3] * .5 + .5);
+  gl.uniform2f(PC.u.uMoonUv, mp[0] / mp[3] * .5 + .5, mp[1] / mp[3] * .5 + .5); gl.uniform1f(PC.u.uMoonOn, mp[3] > 0 ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0);
+
+  if (wantShot) { wantShot = false; cv.toBlob(showShot, 'image/png'); }
+  document.getElementById('prog').style.strokeDashoffset = (100.5 * (1 - st.bloom)).toFixed(2);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- interaction ---------- */
+const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
+const touch = () => { lastInput = performance.now(); document.body.classList.remove('idle'); };
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); cv.classList.add('drag'); touch();
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = cam.td; } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const p = ptrs.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1];
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]); touch();
+  if (ptrs.size === 1) { cam.ty -= dx * .006; cam.tp = Math.min(1.15, Math.max(.05, cam.tp + dy * .004)); }   // stay above the water
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0) cam.td = Math.min(11, Math.max(3.2, dist0 * pinch0 / d)); }
+});
+const up = e => { ptrs.delete(e.pointerId); if (!ptrs.size) cv.classList.remove('drag'); pinch0 = 0; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', e => { e.preventDefault(); touch(); cam.td = Math.min(11, Math.max(3.2, cam.td * Math.exp(e.deltaY * .001))); }, { passive: false });
+cv.addEventListener('dblclick', () => setFocus(false));
+
+let idleT;
+const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3500); };
+addEventListener('pointermove', wake); addEventListener('keydown', wake); wake();
+setTimeout(() => document.getElementById('hint').classList.add('gone'), 7000);
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+$('sw').innerHTML = PAL.map((p, i) => `<button aria-pressed="${i === 0}" title="${p.name} (${i + 1})" aria-label="${p.name}"><i style="background:${p.sw}"></i></button>`).join('');
+const swBtns = [...$('sw').children];
+swBtns.forEach((b, i) => b.addEventListener('click', () => setPal(i)));
+function setPal(i) {
+  palIdx = i; swBtns.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+  $('pname').textContent = PAL[i].name; $('pdesc').textContent = PAL[i].desc;
+  const g = PAL[i].glow.map(x => Math.round(Math.min(1, x) * 255));
+  document.documentElement.style.setProperty('--accent', `rgb(${g})`);
+}
+function syncUI() {
+  $('bLabel').textContent = st.target > .5 ? 'Close' : 'Bloom';
+  $('bFly').setAttribute('aria-pressed', st.flyT > .5);
+  $('bPause').setAttribute('aria-pressed', st.paused);
+  $('bPause').setAttribute('aria-label', st.paused ? 'Play' : 'Pause');
+  $('icPause').innerHTML = st.paused ? '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/>' : '<rect x="6.5" y="5" width="3.6" height="14" rx="1.2"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2"/>';
+}
+const toggleBloom = () => { st.target = st.target > .5 ? 0 : 1; if (st.paused) st.paused = false; syncUI(); };
+const toggleFly = () => { st.flyT = st.flyT > .5 ? 0 : 1; syncUI(); };
+const togglePause = () => { st.paused = !st.paused; syncUI(); };
+$('bBloom').addEventListener('click', toggleBloom);
+$('bFly').addEventListener('click', toggleFly);
+$('bPause').addEventListener('click', togglePause);
+const wind = $('wind');
+wind.value = Math.round(st.wind * 100); wind.style.setProperty('--p', wind.value + '%');
+wind.addEventListener('input', () => { st.wind = wind.value / 100; wind.style.setProperty('--p', wind.value + '%'); });
+
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function setFocus(on) {
+  if (on === document.body.classList.contains('focus')) return;
+  document.body.classList.toggle('focus', on);
+  if (on) { toast('Press H or double-click to bring the controls back'); }
+}
+$('bFocus').addEventListener('click', () => setFocus(true));
+
+let shotUrl = null;
+$('bShot').addEventListener('click', () => { wantShot = true; });
+function showShot(blob) {
+  if (!blob) return;
+  if (shotUrl) URL.revokeObjectURL(shotUrl);
+  shotUrl = URL.createObjectURL(blob); $('shotImg').src = shotUrl;
+  let top = false; try { top = window.top === window; } catch (e) {}
+  const dl = $('shotDl'); dl.hidden = !top; dl.href = shotUrl;
+  $('shot').classList.add('on'); $('shotClose').focus();
+}
+const closeShot = () => $('shot').classList.remove('on');
+$('shotClose').addEventListener('click', closeShot);
+$('shot').addEventListener('click', e => { if (e.target === $('shot')) closeShot(); });
+
+addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if ((tag === 'INPUT' && e.key !== ' ') || (tag === 'BUTTON' && e.key === ' ')) return;
+  const k = e.key.toLowerCase();
+  if (e.key === 'Escape') { closeShot(); setFocus(false); }
+  else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  else if (k === 'b') toggleBloom();
+  else if (k === 'f') toggleFly();
+  else if (k === 'h') setFocus(!document.body.classList.contains('focus'));
+  else if (k >= '1' && k <= '4') setPal(+k - 1);
+});
+syncUI();
+}
+</script>
+</body>
+</html>
