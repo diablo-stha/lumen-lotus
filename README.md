@@ -18,8 +18,6 @@ A lotus pond that blooms in real time: more than 600,000 glowing points on moonl
 
 If you like it, a ⭐ helps other people find it.
 
-A companion to [Lumen Lily](https://github.com/diablo-stha/lumen-lily).
-
 ## Features
 
 - **Real-time bloom.** The lotus opens ring by ring, outer petals first. Each petal starts at its own moment and eases open, so the flower unfolds instead of snapping. Its seed pod rises and the golden stamens spread around it. A half-open lotus, a tall bud and a spent seed pod complete the pond.
@@ -75,6 +73,10 @@ assets/bloom.gif    animation used in this README
 assets/preview.jpg  still screenshot
 assets/social.jpg   link preview image (1200×630)
 ```
+
+## See also
+
+[Lumen Lily](https://github.com/diablo-stha/lumen-lily), a bouquet of lilies that blooms in real time, built in the same style.
 
 ## License
 
